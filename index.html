@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#030712" />
+  <title>J.A.R.V.I.S.</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-state="idle">
+  <div id="app">
+    <header>
+      <div class="brand">J.A.R.V.I.S.</div>
+      <div class="header-right">
+        <span id="status">Em espera</span>
+        <button class="icon-btn" id="voice-toggle" title="Respostas faladas">🔊</button>
+        <button class="icon-btn" id="open-settings" title="Configurações">⚙</button>
+      </div>
+    </header>
+
+    <!-- Painel central animado -->
+    <div id="core-wrap">
+      <svg id="core" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="heartGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="35%" stop-color="#93c5fd" />
+            <stop offset="75%" stop-color="#1d4ed8" />
+            <stop offset="100%" stop-color="#0b1d45" />
+          </radialGradient>
+        </defs>
+        <circle class="ring ring-static" cx="100" cy="100" r="96" />
+        <circle class="ring ring-outer" cx="100" cy="100" r="88" />
+        <circle class="ring ring-mid" cx="100" cy="100" r="72" />
+        <circle class="ring ring-inner" cx="100" cy="100" r="56" />
+        <circle class="ring ring-static" cx="100" cy="100" r="42" />
+        <g>
+          <line class="tick" x1="100" y1="2" x2="100" y2="12" />
+          <line class="tick" x1="100" y1="188" x2="100" y2="198" />
+          <line class="tick" x1="2" y1="100" x2="12" y2="100" />
+          <line class="tick" x1="188" y1="100" x2="198" y2="100" />
+        </g>
+        <circle class="core-heart" cx="100" cy="100" r="34" />
+        <text class="core-label" x="100" y="104">J.A.R.V.I.S.</text>
+      </svg>
+    </div>
+
+    <!-- Conversa -->
+    <main id="chat" aria-live="polite"></main>
+
+    <!-- Entrada -->
+    <form id="input-bar" autocomplete="off">
+      <button type="button" id="mic-btn" title="Falar">🎤</button>
+      <input type="text" id="text-input" placeholder="Digite ou toque no microfone…" enterkeyhint="send" />
+      <button type="submit" id="send-btn" title="Enviar">➤</button>
+    </form>
+  </div>
+
+  <!-- Configurações -->
+  <div id="settings" role="dialog" aria-modal="true">
+    <div class="panel">
+      <h2>CONFIGURAÇÕES</h2>
+
+      <label for="cfg-name">Como devo chamá-lo?</label>
+      <input type="text" id="cfg-name" placeholder="senhor" />
+
+      <label for="cfg-key">Chave de API do Google Gemini (gratuita)</label>
+      <input type="password" id="cfg-key" placeholder="Cole sua chave aqui" autocomplete="off" />
+      <div class="hint">
+        Gere em aistudio.google.com (aba “Get API key”). A chave fica salva somente neste aparelho
+        e é enviada apenas ao Google quando você conversa com a IA.
+      </div>
+
+      <label for="cfg-model">Modelo</label>
+      <input type="text" id="cfg-model" placeholder="gemini-3.8-flash" />
+      <div class="hint">
+        Deixe em branco para usar o padrão (gemini-3.8-flash). O nível gratuito deste modelo tem poucas
+        requisições por dia; para não gerar cobrança, não ative faturamento no Google AI Studio.
+        Se der erro de modelo não encontrado, use o nome atual listado lá.
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="cfg-save">Salvar</button>
+        <button class="btn" id="cfg-close">Fechar</button>
+      </div>
+      <div class="actions">
+        <button class="btn danger" id="cfg-clear-chat">Limpar conversa</button>
+        <button class="btn danger" id="cfg-clear-all">Apagar memória</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ordem importa: config → memória → voz → IA → controlador -->
+  <script src="config.js"></script>
+  <script src="memory.js"></script>
+  <script src="voice.js"></script>
+  <script src="ai.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const C = window.JARVIS_CONFIG;
+      const $ = id => document.getElementById(id);
+
+      const chat = $("chat");
+      const input = $("text-input");
+      const STATUS = {
+        idle: "Em espera",
+        listening: "Ouvindo",
+        thinking: "Processando",
+        speaking: "Falando"
+      };
+
+      let speakOn = Memory.getSetting("speakOn", true);
+      let busy = false;
+
+      /* ---------- UI ---------- */
+      function setState(s) {
+        document.body.dataset.state = s;
+        $("status").textContent = STATUS[s] || "";
+      }
+
+      function addMsg(role, text) {
+        const div = document.createElement("div");
+        div.className = "msg " + role;
+        div.textContent = text; // textContent evita injeção de HTML
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+        return div;
+      }
+
+      function refreshVoiceToggle() {
+        $("voice-toggle").textContent = speakOn ? "🔊" : "🔇";
+      }
+
+      function say(text, after) {
+        if (speakOn && Voice.speechSupported) {
+          setState("speaking");
+          Voice.speak(text, () => {
+            setState("idle");
+            if (after) after();
+          });
+        } else {
+          setState("idle");
+          if (after) after();
+        }
+      }
+
+      /* ---------- Fluxo principal ---------- */
+      async function handle(text) {
+        text = (text || "").trim();
+        if (!text || busy) return;
+        busy = true;
+        input.value = "";
+
+        addMsg("user", text);
+        Memory.addMessage("user", text);
+        setState("thinking");
+
+        let reply;
+        try {
+          reply = await AI.ask(text);
+        } catch (e) {
+          console.error(e);
+          reply = { text: "Ocorreu uma falha interna, " + Memory.getUserName() + ".", source: "erro" };
+        }
+
+        addMsg("jarvis", reply.text);
+        Memory.addMessage("model", reply.text);
+        if (typeof reply.after === "function") {
+          try { reply.after(); } catch (e) { console.warn(e); }
+        }
+        busy = false;
+        say(reply.text);
+      }
+
+      /* ---------- Microfone ---------- */
+      let interimEl = null;
+
+      function toggleMic() {
+        if (Voice.isListening()) {
+          Voice.stopListening();
+          return;
+        }
+        if (Voice.isSpeaking()) Voice.stopSpeaking();
+        if (busy) return;
+
+        setState("listening");
+        Voice.listen({
+          onInterim: t => { input.value = t; },
+          onFinal: t => { input.value = ""; handle(t); },
+          onEnd: () => {
+            if (document.body.dataset.state === "listening") setState("idle");
+          },
+          onError: msg => {
+            setState("idle");
+            addMsg("system", msg);
+          }
+        });
+      }
+
+      /* ---------- Eventos ---------- */
+      $("input-bar").addEventListener("submit", e => {
+        e.preventDefault();
+        if (Voice.isSpeaking()) Voice.stopSpeaking();
+        handle(input.value);
+      });
+
+      $("mic-btn").addEventListener("click", toggleMic);
+
+      $("voice-toggle").addEventListener("click", () => {
+        speakOn = !speakOn;
+        Memory.setSetting("speakOn", speakOn);
+        if (!speakOn) Voice.stopSpeaking();
+        refreshVoiceToggle();
+        if (document.body.dataset.state === "speaking" && !speakOn) setState("idle");
+      });
+
+      // Notificações assíncronas (ex.: fim do timer)
+      window.addEventListener("jarvis:notify", e => {
+        addMsg("jarvis", e.detail);
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        say(e.detail);
+      });
+
+      /* ---------- Configurações ---------- */
+      const settings = $("settings");
+
+      $("open-settings").addEventListener("click", () => {
+        $("cfg-name").value = Memory.getSetting("userName", "") || "";
+        $("cfg-key").value = Memory.getSetting("apiKey", "");
+        $("cfg-model").value = Memory.getSetting("model", "") || "";
+        $("cfg-model").placeholder = C.ai.defaultModel;
+        settings.classList.add("open");
+      });
+
+      function closeSettings() { settings.classList.remove("open"); }
+      $("cfg-close").addEventListener("click", closeSettings);
+
+      $("cfg-save").addEventListener("click", () => {
+        const name = $("cfg-name").value.trim();
+        const key = $("cfg-key").value.trim();
+        const model = $("cfg-model").value.trim();
+        if (name) Memory.setSetting("userName", name);
+        Memory.setSetting("apiKey", key);
+        Memory.setSetting("model", model);
+        closeSettings();
+        addMsg("jarvis", key ? "Configurações salvas, " + Memory.getUserName() + "." : "Configurações salvas. Sem chave, funciono apenas com as ferramentas locais.");
+      });
+
+      $("cfg-clear-chat").addEventListener("click", () => {
+        Memory.clearMessages();
+        chat.innerHTML = "";
+        closeSettings();
+        addMsg("jarvis", "Conversa limpa.");
+      });
+
+      $("cfg-clear-all").addEventListener("click", () => {
+        if (confirm("Apagar toda a memória (conversa, fatos e nome)? A chave de API será mantida.")) {
+          Memory.clearAll();
+          chat.innerHTML = "";
+          closeSettings();
+          addMsg("jarvis", "Memória apagada.");
+        }
+      });
+
+      /* ---------- Inicialização ---------- */
+      function init() {
+        refreshVoiceToggle();
+        setState("idle");
+
+        // Restaura as últimas mensagens para dar sensação de continuidade
+        Memory.getAllMessages().slice(-10).forEach(m =>
+          addMsg(m.role === "user" ? "user" : "jarvis", m.text)
+        );
+
+        const h = new Date().getHours();
+        const greet = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+        let hello = greet + ", " + Memory.getUserName() + ". Sistemas online.";
+        if (!AI.hasKey()) hello += " Para ativar a inteligência artificial, adicione sua chave gratuita em configurações.";
+        addMsg("jarvis", hello);
+
+        if (!Voice.recognitionSupported) {
+          addMsg("system", "Reconhecimento de voz indisponível neste navegador. Use o Google Chrome em HTTPS ou localhost.");
+        }
+        if (!window.isSecureContext) {
+          addMsg("system", "Página fora de contexto seguro: o microfone não funcionará. Abra por HTTPS ou http://localhost.");
+        }
+      }
+      init();
+    })();
+  </script>
+</body>
+</html>
