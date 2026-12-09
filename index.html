@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#030712" />
+  <meta name="theme-color" content="#010612" />
   <title>J.A.R.V.I.S.</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -12,41 +12,156 @@
     <header>
       <div class="brand">J.A.R.V.I.S.</div>
       <div class="header-right">
-        <span id="status">Em espera</span>
         <button class="icon-btn" id="voice-toggle" title="Respostas faladas">🔊</button>
         <button class="icon-btn" id="open-settings" title="Configurações">⚙</button>
       </div>
     </header>
 
-    <!-- Painel central animado -->
-    <div id="core-wrap">
-      <svg id="core" viewBox="0 0 200 200" aria-hidden="true">
+    <!-- Humanoide holográfico -->
+    <section id="stage">
+      <svg id="hologram" viewBox="0 0 240 290" aria-hidden="true">
         <defs>
-          <radialGradient id="heartGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#ffffff" />
-            <stop offset="35%" stop-color="#93c5fd" />
-            <stop offset="75%" stop-color="#1d4ed8" />
-            <stop offset="100%" stop-color="#0b1d45" />
-          </radialGradient>
+          <linearGradient id="scanGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#22d3ee" stop-opacity="0" />
+            <stop offset="1" stop-color="#8ff0ff" stop-opacity="0.55" />
+          </linearGradient>
+          <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="2.6" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+          <pattern id="gridPat" width="8" height="8" patternUnits="userSpaceOnUse">
+            <path d="M8 0H0V8" fill="none" stroke="#22d3ee" stroke-width="0.35" opacity="0.35" />
+          </pattern>
+          <clipPath id="bustClip">
+            <path d="M120 24C160 24 180 54 180 96C180 122 172 144 160 160L152 186L120 202L88 186L80 160C68 144 60 122 60 96C60 54 80 24 120 24Z" />
+            <path d="M100 196L98 224L46 244L38 290L202 290L194 244L142 224L140 196Z" />
+          </clipPath>
         </defs>
-        <circle class="ring ring-static" cx="100" cy="100" r="96" />
-        <circle class="ring ring-outer" cx="100" cy="100" r="88" />
-        <circle class="ring ring-mid" cx="100" cy="100" r="72" />
-        <circle class="ring ring-inner" cx="100" cy="100" r="56" />
-        <circle class="ring ring-static" cx="100" cy="100" r="42" />
-        <g>
-          <line class="tick" x1="100" y1="2" x2="100" y2="12" />
-          <line class="tick" x1="100" y1="188" x2="100" y2="198" />
-          <line class="tick" x1="2" y1="100" x2="12" y2="100" />
-          <line class="tick" x1="188" y1="100" x2="198" y2="100" />
-        </g>
-        <circle class="core-heart" cx="100" cy="100" r="34" />
-        <text class="core-label" x="100" y="104">J.A.R.V.I.S.</text>
-      </svg>
-    </div>
 
-    <!-- Conversa -->
-    <main id="chat" aria-live="polite"></main>
+        <!-- moldura HUD -->
+        <path class="hud" d="M6 36V6H36M204 6H234V36M6 254V284H36M204 284H234V254" />
+
+        <!-- ondas laterais (aparecem ao ouvir) -->
+        <path class="arc a1" style="--dx:-7px" d="M48 98Q34 122 48 146" />
+        <path class="arc a2" style="--dx:-9px" d="M34 84Q12 122 34 160" />
+        <path class="arc a1" style="--dx:7px" d="M192 98Q206 122 192 146" />
+        <path class="arc a2" style="--dx:9px" d="M206 84Q228 122 206 160" />
+
+        <!-- fluxo de dados (aparece ao processar) -->
+        <line class="stream" x1="18" y1="60" x2="18" y2="230" />
+        <line class="stream" x1="26" y1="76" x2="26" y2="214" />
+        <line class="stream" x1="222" y1="60" x2="222" y2="230" />
+        <line class="stream" x1="214" y1="76" x2="214" y2="214" />
+
+        <!-- busto -->
+        <path class="head-fill" d="M120 24C160 24 180 54 180 96C180 122 172 144 160 160L152 186L120 202L88 186L80 160C68 144 60 122 60 96C60 54 80 24 120 24Z" />
+        <path class="head-fill" d="M100 196L98 224L46 244L38 290L202 290L194 244L142 224L140 196Z" />
+        <rect x="0" y="0" width="240" height="290" fill="url(#gridPat)" clip-path="url(#bustClip)" opacity="0.5" />
+
+        <!-- facetas tecnológicas -->
+        <path class="stroke" d="M72 70L120 58L168 70" />
+        <path class="stroke" d="M120 24V58" />
+        <path class="stroke-d" d="M66 122L92 152L88 184M174 122L148 152L152 184" />
+        <path class="stroke-d" d="M92 152L120 170L148 152" />
+        <path class="stroke" d="M120 104L112 138L120 143L128 138Z" />
+        <path class="stroke-d" d="M64 84H78L86 96M176 84H162L154 96" />
+        <path class="stroke-d" d="M96 44V52L104 58M144 44V52L136 58" />
+        <path class="stroke-d" d="M98 226L120 236L142 226M70 252L120 266L170 252" />
+        <circle class="node" cx="96" cy="44" r="2" />
+        <circle class="node" cx="144" cy="44" r="2" />
+        <circle class="node" cx="64" cy="84" r="2" />
+        <circle class="node" cx="176" cy="84" r="2" />
+        <circle class="node" cx="120" cy="236" r="2" />
+        <circle class="node" cx="88" cy="184" r="2" />
+        <circle class="node" cx="152" cy="184" r="2" />
+
+        <!-- olhos luminosos -->
+        <g class="eyes">
+          <path class="eye" d="M78 104L108 108L104 115L82 112Z" />
+          <path class="eye" d="M162 104L132 108L136 115L158 112Z" />
+          <circle class="pupil" cx="94" cy="110" r="2.6" />
+          <circle class="pupil" cx="146" cy="110" r="2.6" />
+        </g>
+
+        <!-- boca (equalizador ao falar) -->
+        <g class="mouth">
+          <rect x="101" y="151" width="2" height="10" style="--h:.45;--d:.00s" />
+          <rect x="104.8" y="151" width="2" height="10" style="--h:.65;--d:.07s" />
+          <rect x="108.6" y="151" width="2" height="10" style="--h:.85;--d:.14s" />
+          <rect x="112.4" y="151" width="2" height="10" style="--h:1;--d:.03s" />
+          <rect x="116.2" y="151" width="2" height="10" style="--h:.9;--d:.11s" />
+          <rect x="120" y="151" width="2" height="10" style="--h:1;--d:.05s" />
+          <rect x="123.8" y="151" width="2" height="10" style="--h:.9;--d:.12s" />
+          <rect x="127.6" y="151" width="2" height="10" style="--h:1;--d:.02s" />
+          <rect x="131.4" y="151" width="2" height="10" style="--h:.85;--d:.09s" />
+          <rect x="135.2" y="151" width="2" height="10" style="--h:.65;--d:.15s" />
+          <rect x="139" y="151" width="2" height="10" style="--h:.45;--d:.06s" />
+        </g>
+
+        <!-- linha de escaneamento -->
+        <g clip-path="url(#bustClip)">
+          <g class="scan">
+            <rect x="0" y="0" width="240" height="24" fill="url(#scanGrad)" />
+            <rect x="0" y="23" width="240" height="1.6" fill="#8ff0ff" />
+          </g>
+        </g>
+
+        <text class="tag" x="120" y="280">J.A.R.V.I.S.</text>
+      </svg>
+      <div id="status">Aguardando</div>
+    </section>
+
+    <!-- Horário e clima -->
+    <section id="info">
+      <div class="card" id="clock-card">
+        <div class="label">Horário</div>
+        <div id="clock">--:--<small>:--</small></div>
+        <div id="date"></div>
+      </div>
+
+      <div class="card" id="weather-card">
+        <div class="label">Clima <button type="button" id="weather-edit" title="Escolher cidade">✎</button></div>
+        <div id="weather-body"><div class="w-msg">Carregando…</div></div>
+        <form id="weather-form" autocomplete="off">
+          <input type="text" id="weather-city" placeholder="Cidade (vazio = minha localização)" />
+          <button type="submit" class="mini-btn">OK</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Abas -->
+    <nav id="tabs">
+      <button type="button" data-tab="chat" class="active">Conversa</button>
+      <button type="button" data-tab="tasks">Tarefas <span id="tasks-count"></span></button>
+      <button type="button" data-tab="agenda">Agenda <span id="agenda-count"></span></button>
+    </nav>
+
+    <section id="views">
+      <main id="chat" class="view active" aria-live="polite"></main>
+
+      <div id="tasks-view" class="view">
+        <form class="panel-form" id="task-form" autocomplete="off">
+          <input type="text" id="task-input" placeholder="Nova tarefa…" />
+          <button type="submit" class="mini-btn">Adicionar</button>
+        </form>
+        <ul class="list" id="tasks-list"></ul>
+        <div class="hint-line">Por voz: “adicione tarefa comprar pão”, “minhas tarefas”, “conclua tarefa 1”, “apague tarefa 2”. Os números seguem a ordem das pendentes.</div>
+      </div>
+
+      <div id="agenda-view" class="view">
+        <form class="panel-form" id="event-form" autocomplete="off">
+          <input type="text" id="ev-title" placeholder="Compromisso…" />
+          <input type="datetime-local" id="ev-when" />
+          <button type="submit" class="mini-btn">Agendar</button>
+          <div class="form-error" id="ev-error"></div>
+        </form>
+        <ul class="list" id="events-list"></ul>
+        <div class="hint-line">
+          Agenda própria do J.A.R.V.I.S., salva neste aparelho. Não sincroniza com o Google Agenda nem com o calendário do Samsung.
+          Os avisos só tocam com este app aberto. Por voz: “agende reunião amanhã às 15 horas”, “meus compromissos”, “cancele compromisso 1”.
+        </div>
+      </div>
+    </section>
 
     <!-- Entrada -->
     <form id="input-bar" autocomplete="off">
@@ -104,7 +219,7 @@
       const chat = $("chat");
       const input = $("text-input");
       const STATUS = {
-        idle: "Em espera",
+        idle: "Aguardando",
         listening: "Ouvindo",
         thinking: "Processando",
         speaking: "Falando"
@@ -112,13 +227,36 @@
 
       let speakOn = Memory.getSetting("speakOn", true);
       let busy = false;
+      let currentTab = "chat";
 
-      /* ---------- UI ---------- */
+      /* ---------- Estado visual ---------- */
       function setState(s) {
         document.body.dataset.state = s;
         $("status").textContent = STATUS[s] || "";
       }
 
+      /* ---------- Abas ---------- */
+      function showTab(name) {
+        currentTab = name;
+        document.querySelectorAll("#tabs button").forEach(b => {
+          const on = b.dataset.tab === name;
+          b.classList.toggle("active", on);
+          if (on) b.classList.remove("dot");
+        });
+        $("chat").classList.toggle("active", name === "chat");
+        $("tasks-view").classList.toggle("active", name === "tasks");
+        $("agenda-view").classList.toggle("active", name === "agenda");
+        if (name === "chat") chat.scrollTop = chat.scrollHeight;
+      }
+      document.querySelectorAll("#tabs button").forEach(b =>
+        b.addEventListener("click", () => showTab(b.dataset.tab))
+      );
+
+      function flagChatUnread() {
+        if (currentTab !== "chat") document.querySelector('#tabs button[data-tab="chat"]').classList.add("dot");
+      }
+
+      /* ---------- Conversa ---------- */
       function addMsg(role, text) {
         const div = document.createElement("div");
         div.className = "msg " + role;
@@ -145,12 +283,12 @@
         }
       }
 
-      /* ---------- Fluxo principal ---------- */
       async function handle(text) {
         text = (text || "").trim();
         if (!text || busy) return;
         busy = true;
         input.value = "";
+        showTab("chat");
 
         addMsg("user", text);
         Memory.addMessage("user", text);
@@ -174,8 +312,6 @@
       }
 
       /* ---------- Microfone ---------- */
-      let interimEl = null;
-
       function toggleMic() {
         if (Voice.isListening()) {
           Voice.stopListening();
@@ -193,18 +329,17 @@
           },
           onError: msg => {
             setState("idle");
+            showTab("chat");
             addMsg("system", msg);
           }
         });
       }
 
-      /* ---------- Eventos ---------- */
       $("input-bar").addEventListener("submit", e => {
         e.preventDefault();
         if (Voice.isSpeaking()) Voice.stopSpeaking();
         handle(input.value);
       });
-
       $("mic-btn").addEventListener("click", toggleMic);
 
       $("voice-toggle").addEventListener("click", () => {
@@ -215,12 +350,266 @@
         if (document.body.dataset.state === "speaking" && !speakOn) setState("idle");
       });
 
-      // Notificações assíncronas (ex.: fim do timer)
+      // Notificações assíncronas (fim de timer, compromisso)
       window.addEventListener("jarvis:notify", e => {
         addMsg("jarvis", e.detail);
+        flagChatUnread();
         if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
         say(e.detail);
       });
+
+      /* ---------- Relógio ---------- */
+      function tickClock() {
+        const d = new Date();
+        const hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        const s = String(d.getSeconds()).padStart(2, "0");
+        $("clock").innerHTML = "";
+        $("clock").appendChild(document.createTextNode(hm));
+        const small = document.createElement("small");
+        small.textContent = ":" + s;
+        $("clock").appendChild(small);
+        $("date").textContent = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+      }
+      tickClock();
+      setInterval(tickClock, 1000);
+
+      /* ---------- Clima (Open-Meteo, via AI.getWeather) ---------- */
+      const W_DESC = {
+        0: "Céu limpo", 1: "Quase limpo", 2: "Parcialmente nublado", 3: "Nublado",
+        45: "Neblina", 48: "Neblina", 51: "Garoa leve", 53: "Garoa", 55: "Garoa forte",
+        61: "Chuva fraca", 63: "Chuva", 65: "Chuva forte", 71: "Neve fraca", 73: "Neve", 75: "Neve forte",
+        80: "Pancadas leves", 81: "Pancadas de chuva", 82: "Pancadas fortes",
+        95: "Trovoadas", 96: "Trovoadas com granizo", 99: "Trovoadas com granizo"
+      };
+      const wBody = $("weather-body");
+
+      function wMessage(text, withButton) {
+        wBody.innerHTML = "";
+        const p = document.createElement("div");
+        p.className = "w-msg";
+        p.textContent = text;
+        wBody.appendChild(p);
+        if (withButton) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "mini-btn";
+          b.style.marginTop = "6px";
+          b.textContent = "Ativar clima";
+          b.addEventListener("click", () => loadWeather(true));
+          wBody.appendChild(b);
+        }
+      }
+
+      function renderWeather(d) {
+        wBody.innerHTML = "";
+        const main = document.createElement("div");
+        main.className = "w-main";
+        const t = document.createElement("span");
+        t.className = "w-temp";
+        t.textContent = Math.round(d.temp) + "°";
+        const desc = document.createElement("span");
+        desc.className = "w-desc";
+        desc.textContent = W_DESC[d.code] || "Condições variáveis";
+        main.appendChild(t);
+        main.appendChild(desc);
+
+        const place = document.createElement("div");
+        place.className = "w-place";
+        place.textContent = d.label === "sua localização" ? "Sua localização" : d.label;
+
+        const extra = document.createElement("div");
+        extra.className = "w-extra";
+        const parts = ["Sensação " + Math.round(d.feels) + "°"];
+        if (d.max != null && d.min != null) parts.push("Mín " + Math.round(d.min) + "° / Máx " + Math.round(d.max) + "°");
+        if (d.rain != null) parts.push("Chuva " + d.rain + "%");
+        parts.push("Vento " + Math.round(d.wind) + " km/h");
+        extra.textContent = parts.join(" · ");
+
+        wBody.appendChild(main);
+        wBody.appendChild(place);
+        wBody.appendChild(extra);
+        Memory.setSetting("weatherCache", d);
+      }
+
+      // Também recebe o clima pedido por voz ("clima em Curitiba")
+      window.addEventListener("jarvis:weather", e => renderWeather(e.detail));
+
+      async function loadWeather(fromGesture) {
+        const city = (Memory.getSetting("weatherCity", "") || "").trim();
+        if (!city && !fromGesture) {
+          let granted = false;
+          try {
+            const p = await navigator.permissions.query({ name: "geolocation" });
+            granted = p.state === "granted";
+          } catch (e) {}
+          if (!granted) {
+            if (!wBody.querySelector(".w-temp")) {
+              wMessage("Toque para usar sua localização ou escolha uma cidade em ✎.", true);
+            }
+            return;
+          }
+        }
+        try {
+          if (!wBody.querySelector(".w-temp")) wMessage("Consultando…", false);
+          await AI.getWeather(city); // renderiza pelo evento jarvis:weather
+        } catch (e) {
+          if (e && e.code === "not-found") {
+            wMessage("Cidade não encontrada. Ajuste em ✎.", false);
+          } else if (!wBody.querySelector(".w-temp")) {
+            wMessage("Clima indisponível (localização negada ou sem internet). Escolha uma cidade em ✎.", true);
+          }
+        }
+      }
+
+      $("weather-edit").addEventListener("click", () => {
+        const f = $("weather-form");
+        f.classList.toggle("open");
+        if (f.classList.contains("open")) {
+          $("weather-city").value = Memory.getSetting("weatherCity", "") || "";
+          $("weather-city").focus();
+        }
+      });
+      $("weather-form").addEventListener("submit", e => {
+        e.preventDefault();
+        Memory.setSetting("weatherCity", $("weather-city").value.trim());
+        $("weather-form").classList.remove("open");
+        loadWeather(true);
+      });
+
+      /* ---------- Tarefas ---------- */
+      function mkBtn(cls, label, title, fn) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = cls;
+        b.textContent = label;
+        b.title = title;
+        b.addEventListener("click", fn);
+        return b;
+      }
+
+      function renderTasks() {
+        const list = $("tasks-list");
+        list.innerHTML = "";
+        const tasks = Memory.getTasks();
+        const pending = tasks.filter(t => !t.done);
+        const done = tasks.filter(t => t.done);
+        $("tasks-count").textContent = pending.length ? "(" + pending.length + ")" : "";
+
+        if (!tasks.length) {
+          const e = document.createElement("li");
+          e.className = "empty";
+          e.textContent = "Nenhuma tarefa. Adicione acima ou diga “adicione tarefa …”.";
+          list.appendChild(e);
+          return;
+        }
+        pending.concat(done).forEach(t => {
+          const idx = pending.indexOf(t);
+          const li = document.createElement("li");
+          li.className = "item" + (t.done ? " done" : "");
+          const num = document.createElement("span");
+          num.className = "num";
+          num.textContent = idx >= 0 ? idx + 1 : "✓";
+          const body = document.createElement("span");
+          body.className = "body";
+          body.textContent = t.text;
+          li.appendChild(num);
+          li.appendChild(body);
+          li.appendChild(mkBtn("check", t.done ? "↺" : "✓", t.done ? "Reabrir" : "Concluir", () => Memory.setTaskDone(t.id, !t.done)));
+          li.appendChild(mkBtn("del", "✕", "Remover", () => Memory.removeTask(t.id)));
+          list.appendChild(li);
+        });
+      }
+
+      $("task-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const v = $("task-input").value.trim();
+        if (v) Memory.addTask(v);
+        $("task-input").value = "";
+      });
+
+      /* ---------- Agenda (compromissos locais) ---------- */
+      function fmtEventTime(ts) {
+        return new Date(ts).toLocaleString("pt-BR", {
+          weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+        });
+      }
+
+      function renderEvents() {
+        const list = $("events-list");
+        list.innerHTML = "";
+        const now = Date.now();
+        const all = Memory.getEvents();
+        const up = all.filter(e => e.ts >= now);
+        const past = all.filter(e => e.ts < now).reverse().slice(0, 10);
+        $("agenda-count").textContent = up.length ? "(" + up.length + ")" : "";
+
+        if (!all.length) {
+          const e = document.createElement("li");
+          e.className = "empty";
+          e.textContent = "Nenhum compromisso. Agende acima ou diga “agende … amanhã às 15 horas”.";
+          list.appendChild(e);
+          return;
+        }
+        up.concat(past).forEach(ev => {
+          const idx = up.indexOf(ev);
+          const li = document.createElement("li");
+          li.className = "item" + (idx < 0 ? " past" : "");
+          const num = document.createElement("span");
+          num.className = "num";
+          num.textContent = idx >= 0 ? idx + 1 : "•";
+          const body = document.createElement("span");
+          body.className = "body";
+          body.textContent = ev.title;
+          const when = document.createElement("span");
+          when.className = "when";
+          when.textContent = fmtEventTime(ev.ts);
+          body.appendChild(when);
+          li.appendChild(num);
+          li.appendChild(body);
+          li.appendChild(mkBtn("del", "✕", "Remover", () => Memory.removeEvent(ev.id)));
+          list.appendChild(li);
+        });
+      }
+
+      function defaultEventTime() {
+        const d = new Date(Date.now() + 3600000);
+        d.setMinutes(0, 0, 0);
+        const p = n => String(n).padStart(2, "0");
+        return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+      }
+
+      $("event-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const title = $("ev-title").value.trim();
+        const ts = new Date($("ev-when").value).getTime();
+        const err = $("ev-error");
+        err.textContent = "";
+        if (!title) { err.textContent = "Informe o nome do compromisso."; return; }
+        if (!isFinite(ts)) { err.textContent = "Informe data e hora."; return; }
+        if (ts <= Date.now()) { err.textContent = "Esse horário já passou."; return; }
+        Memory.addEvent(title, ts);
+        $("ev-title").value = "";
+        $("ev-when").value = defaultEventTime();
+      });
+
+      // Aviso de compromisso (só funciona com o app aberto)
+      function checkReminders() {
+        const now = Date.now();
+        Memory.getEvents().forEach(ev => {
+          if (ev.notified || ev.ts > now) return;
+          Memory.markEventNotified(ev.id);
+          if (now - ev.ts < 6 * 3600000) {
+            window.dispatchEvent(new CustomEvent("jarvis:notify", {
+              detail: Memory.getUserName().replace(/^./, c => c.toUpperCase()) + ", compromisso agora: " + ev.title + "."
+            }));
+          }
+        });
+        renderEvents();
+      }
+      setInterval(checkReminders, 15000);
+
+      // Redesenha quando tarefas/compromissos mudam (tela ou voz)
+      window.addEventListener("jarvis:data", () => { renderTasks(); renderEvents(); });
 
       /* ---------- Configurações ---------- */
       const settings = $("settings");
@@ -244,6 +633,7 @@
         Memory.setSetting("apiKey", key);
         Memory.setSetting("model", model);
         closeSettings();
+        showTab("chat");
         addMsg("jarvis", key ? "Configurações salvas, " + Memory.getUserName() + "." : "Configurações salvas. Sem chave, funciono apenas com as ferramentas locais.");
       });
 
@@ -251,14 +641,18 @@
         Memory.clearMessages();
         chat.innerHTML = "";
         closeSettings();
+        showTab("chat");
         addMsg("jarvis", "Conversa limpa.");
       });
 
       $("cfg-clear-all").addEventListener("click", () => {
-        if (confirm("Apagar toda a memória (conversa, fatos e nome)? A chave de API será mantida.")) {
+        if (confirm("Apagar toda a memória (conversa, fatos, tarefas, compromissos e nome)? A chave de API será mantida.")) {
           Memory.clearAll();
           chat.innerHTML = "";
           closeSettings();
+          showTab("chat");
+          renderTasks();
+          renderEvents();
           addMsg("jarvis", "Memória apagada.");
         }
       });
@@ -268,7 +662,6 @@
         refreshVoiceToggle();
         setState("idle");
 
-        // Restaura as últimas mensagens para dar sensação de continuidade
         Memory.getAllMessages().slice(-10).forEach(m =>
           addMsg(m.role === "user" ? "user" : "jarvis", m.text)
         );
@@ -285,6 +678,16 @@
         if (!window.isSecureContext) {
           addMsg("system", "Página fora de contexto seguro: o microfone não funcionará. Abra por HTTPS ou http://localhost.");
         }
+
+        $("ev-when").value = defaultEventTime();
+        renderTasks();
+        renderEvents();
+
+        // Mostra o último clima salvo enquanto atualiza
+        const cached = Memory.getSetting("weatherCache", null);
+        if (cached && cached.ts && Date.now() - cached.ts < 3 * 3600000) renderWeather(cached);
+        loadWeather(false);
+        setInterval(() => loadWeather(false), 15 * 60000);
       }
       init();
     })();

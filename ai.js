@@ -56,6 +56,224 @@
   }
 
   /* ------------------------------------------------------------
+     1b) TAREFAS E COMPROMISSOS
+     Dados locais do J.A.R.V.I.S. (não sincronizam com Google Agenda).
+     ------------------------------------------------------------ */
+  const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const WEEKDAY_NAMES = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+  const WEEKDAY_KEYS = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+
+  const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 0, 0, 0, 0);
+
+  // Texto falável: "amanhã, às 15 e 30"
+  function fmtWhen(ts) {
+    const d = new Date(ts);
+    const diff = Math.round((dayStart(d) - dayStart(new Date())) / 86400000);
+    let day;
+    if (diff === 0) day = "hoje";
+    else if (diff === 1) day = "amanhã";
+    else if (diff > 1 && diff < 7) day = WEEKDAY_NAMES[d.getDay()];
+    else day = "dia " + d.getDate() + " de " + MONTH_NAMES[d.getMonth()];
+    const h = d.getHours(), m = d.getMinutes();
+    const time = (h === 1 ? "à 1" : "às " + h) + (m ? " e " + m : h === 1 ? " hora" : " horas");
+    return day + ", " + time;
+  }
+
+  // Interpreta data e hora em português dentro de uma frase.
+  // Retorna { date, title } ou { error: "time"|"past"|"date", hasDate }
+  function parseWhen(input) {
+    let s = " " + input + " ";
+    const now = new Date();
+    const today = dayStart(now);
+    let base = null;
+    let hasDate = false;
+
+    const take = re => {
+      const m = s.match(re);
+      if (m) s = s.replace(m[0], " ");
+      return m;
+    };
+
+    if (take(/\bdepois de amanh[ãa]\b/i)) { base = addDays(today, 2); }
+    else if (take(/\bamanh[ãa]\b/i)) { base = addDays(today, 1); }
+    else if (take(/\bhoje\b/i)) { base = today; }
+    hasDate = base !== null;
+
+    let m;
+    if (!base && (m = take(/\b(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?\b/i))) {
+      const idx = WEEKDAY_KEYS[norm(m[1])];
+      const delta = ((idx - today.getDay() + 7) % 7) || 7;
+      base = addDays(today, delta);
+      hasDate = true;
+    }
+    if (!base && (m = take(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/))) {
+      const dd = parseInt(m[1], 10), mm = parseInt(m[2], 10) - 1;
+      let yy = m[3] ? parseInt(m[3], 10) : now.getFullYear();
+      if (yy < 100) yy += 2000;
+      base = new Date(yy, mm, dd);
+      if (!m[3] && base < today) base = new Date(yy + 1, mm, dd);
+      hasDate = true;
+    }
+    if (!base && (m = take(/\bdia\s+(\d{1,2})(?:\s+de\s+([a-zçã]+))?/i))) {
+      const dd = parseInt(m[1], 10);
+      const monIdx = m[2] ? MONTHS.indexOf(norm(m[2])) : -1;
+      if (monIdx >= 0) {
+        base = new Date(now.getFullYear(), monIdx, dd);
+        if (base < today) base = new Date(now.getFullYear() + 1, monIdx, dd);
+      } else {
+        base = new Date(now.getFullYear(), now.getMonth(), dd);
+        if (base < today) base = new Date(now.getFullYear(), now.getMonth() + 1, dd);
+      }
+      hasDate = true;
+    }
+    if (base && (base.getDate() < 1 || isNaN(base.getTime()))) return { error: "date", hasDate: true };
+
+    // Hora
+    let hour = null, min = 0;
+    if ((m = take(/(?:\b[àa]s?\s+)?\b(\d{1,2})\s*:\s*(\d{2})\b/i))) {
+      hour = parseInt(m[1], 10); min = parseInt(m[2], 10);
+    } else if ((m = take(/(?:\b[àa]s?\s+)?\b(\d{1,2})\s*h(?:oras?)?(?:\s*e?\s*(\d{2}))?\b/i))) {
+      hour = parseInt(m[1], 10); min = m[2] ? parseInt(m[2], 10) : 0;
+    } else if (take(/\bmeio[- ]dia\b/i)) {
+      hour = 12; min = 0;
+    }
+    const pm = !!take(/\bda (?:tarde|noite)\b/i);
+    take(/\bda (?:manh[ãa])\b/i);
+    if (hour === null) return { error: "time", hasDate: hasDate };
+    if (pm && hour < 12) hour += 12;
+    if (hour > 23 || min > 59) return { error: "time", hasDate: hasDate };
+
+    let target;
+    if (base) {
+      target = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hour, min, 0, 0);
+      if (target <= now) return { error: "past", hasDate: true };
+    } else {
+      target = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, min, 0, 0);
+      if (target <= now) target = addDays(today, 1), target.setHours(hour, min, 0, 0);
+    }
+
+    // Título = o que sobrou da frase
+    let title = s.replace(/\s+/g, " ").trim();
+    title = title.replace(/^(?:(?:um|uma|o|a)\s+)?(?:(?:novo|nova)\s+)?(?:compromisso|lembrete|evento)\b\s*(?:de|para|sobre|:|-)?\s*/i, "");
+    for (let i = 0; i < 4; i++) {
+      title = title.replace(/^(?:para|de|em|no|na|[àa]s?|a|e|,|-)\s+/i, "").replace(/\s+(?:para|de|em|no|na|[àa]s?|a|dia|e|,|-)$/i, "");
+    }
+    title = title.replace(/[,.;:-]+$/g, "").trim();
+    if (!title) title = "Compromisso";
+    title = title.charAt(0).toUpperCase() + title.slice(1);
+    return { date: target, title: title };
+  }
+
+  function listSpoken(items, max) {
+    const shown = items.slice(0, max);
+    const extra = items.length - shown.length;
+    return shown.join("; ") + (extra > 0 ? "; e mais " + extra : "");
+  }
+
+  function findTask(ref) {
+    const tasks = Memory.getTasks();
+    const pending = tasks.filter(t => !t.done);
+    if (/^\d+$/.test(ref.trim())) return pending[parseInt(ref, 10) - 1] || null;
+    const q = norm(ref);
+    return pending.concat(tasks.filter(t => t.done)).find(t => norm(t.text).indexOf(q) !== -1) || null;
+  }
+
+  function upcomingEvents() {
+    const now = Date.now();
+    return Memory.getEvents().filter(e => e.ts >= now);
+  }
+
+  function findEvent(ref) {
+    const up = upcomingEvents();
+    if (/^\d+$/.test(ref.trim())) return up[parseInt(ref, 10) - 1] || null;
+    const q = norm(ref);
+    return Memory.getEvents().find(e => norm(e.title).indexOf(q) !== -1) || null;
+  }
+
+  function planCommands(raw) {
+    const t = norm(raw);
+    let m;
+
+    /* ----- Tarefas ----- */
+    if ((m = raw.match(/^\s*(?:jarvis[, ]*)?(?:adicione|adicionar|crie|criar|anote|nova)\s+(?:uma\s+|a\s+)?(?:nova\s+)?tarefa\s*(?:[:,-]\s*|\s+(?:de|para|pra)\s+)?(.+)$/i))) {
+      const task = Memory.addTask(m[1].replace(/[.]+$/, ""));
+      if (task) return { text: "Tarefa adicionada: " + task.text + ".", source: "tarefas" };
+    }
+
+    if (/(minhas tarefas|quais.*tarefas|lista de tarefas|tarefas pendentes|o que (eu )?tenho (para|pra) fazer)/.test(t)) {
+      const pending = Memory.getTasks().filter(x => !x.done);
+      if (!pending.length) return { text: "Você não tem tarefas pendentes, " + who() + ".", source: "tarefas" };
+      const items = pending.map((x, i) => (i + 1) + ", " + x.text);
+      return {
+        text: "Você tem " + pending.length + (pending.length > 1 ? " tarefas pendentes: " : " tarefa pendente: ") + listSpoken(items, 8) + ".",
+        source: "tarefas"
+      };
+    }
+
+    if ((m = raw.match(/^\s*(?:jarvis[, ]*)?(?:conclua|concluir|finalize|finalizar|complete|marque)\s+(?:a\s+)?tarefa\s+(?:n[úu]mero\s+)?(.+)$/i))) {
+      const task = findTask(m[1].replace(/[.]+$/, ""));
+      if (!task) return { text: "Não encontrei essa tarefa, " + who() + ".", source: "tarefas" };
+      Memory.setTaskDone(task.id, true);
+      return { text: "Tarefa concluída: " + task.text + ".", source: "tarefas" };
+    }
+
+    if ((m = raw.match(/^\s*(?:jarvis[, ]*)?(?:apague|apagar|remova|remover|exclua|excluir|delete)\s+(?:a\s+)?tarefa\s+(?:n[úu]mero\s+)?(.+)$/i))) {
+      const task = findTask(m[1].replace(/[.]+$/, ""));
+      if (!task) return { text: "Não encontrei essa tarefa, " + who() + ".", source: "tarefas" };
+      Memory.removeTask(task.id);
+      return { text: "Tarefa removida: " + task.text + ".", source: "tarefas" };
+    }
+
+    /* ----- Compromissos ----- */
+    const addA = raw.match(/^\s*(?:jarvis[, ]*)?(?:agende|agendar|marque|marcar)\s+(.+)$/i);
+    const addB = raw.match(/^\s*(?:jarvis[, ]*)?(?:crie|criar|adicione|adicionar|novo|nova)\s+(?:um\s+|uma\s+)?(?:novo\s+|nova\s+)?(?:compromisso|lembrete|evento)\s*(.*)$/i);
+    if (addA || addB) {
+      const body = (addA ? addA[1] : addB[1]) || "";
+      const r = parseWhen(body);
+      if (r.date) {
+        const ev = Memory.addEvent(r.title, r.date.getTime());
+        if (ev) {
+          let text = "Compromisso agendado: " + ev.title + ", " + fmtWhen(ev.ts) + ".";
+          if (!Memory.getSetting("reminderNoteShown", false)) {
+            Memory.setSetting("reminderNoteShown", true);
+            text += " Lembrete: eu só aviso com o aplicativo aberto, e esta agenda não sincroniza com o Google Agenda.";
+          }
+          return { text: text, source: "agenda" };
+        }
+      } else if (r.error === "past") {
+        return { text: "Esse horário já passou, " + who() + ". Informe uma data futura.", source: "agenda" };
+      } else if (r.error === "time" && (r.hasDate || addB)) {
+        return { text: "Para quando, " + who() + "? Inclua dia e hora, por exemplo: agende reunião amanhã às 15 horas.", source: "agenda" };
+      }
+      // Sem data/hora e sem a palavra "compromisso": não é um comando de agenda; segue o fluxo normal.
+    }
+
+    if (/(meus compromissos|minha agenda|quais (sao )?(os )?(meus )?compromissos|compromissos (de )?(hoje|amanha)|o que tenho (hoje|amanha)|agenda (de )?(hoje|amanha))/.test(t)) {
+      let list = upcomingEvents();
+      let when = "";
+      if (/hoje/.test(t)) { when = " para hoje"; list = list.filter(e => dayStart(new Date(e.ts)).getTime() === dayStart(new Date()).getTime()); }
+      else if (/amanha/.test(t)) { when = " para amanhã"; list = list.filter(e => dayStart(new Date(e.ts)).getTime() === addDays(dayStart(new Date()), 1).getTime()); }
+      if (!list.length) return { text: "Nenhum compromisso" + when + ", " + who() + ".", source: "agenda" };
+      const items = list.map((e, i) => (i + 1) + ", " + e.title + ", " + fmtWhen(e.ts));
+      return {
+        text: "Você tem " + list.length + (list.length > 1 ? " compromissos" : " compromisso") + when + ": " + listSpoken(items, 6) + ".",
+        source: "agenda"
+      };
+    }
+
+    if ((m = raw.match(/^\s*(?:jarvis[, ]*)?(?:cancele|cancelar|apague|apagar|remova|remover|exclua|excluir)\s+(?:o\s+)?(?:compromisso|evento|lembrete)\s+(?:n[úu]mero\s+)?(.+)$/i))) {
+      const ev = findEvent(m[1].replace(/[.]+$/, ""));
+      if (!ev) return { text: "Não encontrei esse compromisso, " + who() + ".", source: "agenda" };
+      Memory.removeEvent(ev.id);
+      return { text: "Compromisso cancelado: " + ev.title + ".", source: "agenda" };
+    }
+
+    return null;
+  }
+
+  /* ------------------------------------------------------------
      2) FERRAMENTAS LOCAIS
      ------------------------------------------------------------ */
   const WEATHER_CODES = {
@@ -90,40 +308,69 @@
     });
   }
 
-  // Clima via Open-Meteo (gratuito, sem chave)
+  // Dados estruturados do clima via Open-Meteo (gratuito, sem chave).
+  // Também avisa o painel de clima da interface (evento "jarvis:weather").
+  async function getWeatherData(city) {
+    let lat, lon, label;
+    if (city) {
+      const g = await fetchJson(
+        "https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=" + encodeURIComponent(city)
+      );
+      if (!g.results || !g.results.length) {
+        const err = new Error("cidade não encontrada");
+        err.code = "not-found";
+        throw err;
+      }
+      lat = g.results[0].latitude;
+      lon = g.results[0].longitude;
+      label = g.results[0].name;
+    } else {
+      const p = await getPosition();
+      lat = p.lat;
+      lon = p.lon;
+      label = "sua localização";
+    }
+    const w = await fetchJson(
+      "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+        "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
+        "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+        "&forecast_days=1&timezone=auto"
+    );
+    const c = w.current;
+    const d = w.daily || {};
+    const data = {
+      label: label,
+      temp: c.temperature_2m,
+      feels: c.apparent_temperature,
+      code: c.weather_code,
+      wind: c.wind_speed_10m,
+      max: d.temperature_2m_max ? d.temperature_2m_max[0] : null,
+      min: d.temperature_2m_min ? d.temperature_2m_min[0] : null,
+      rain: d.precipitation_probability_max ? d.precipitation_probability_max[0] : null,
+      ts: Date.now()
+    };
+    try {
+      window.dispatchEvent(new CustomEvent("jarvis:weather", { detail: data }));
+    } catch (e) {}
+    return data;
+  }
+
+  // Clima falado
   async function weatherTool(city) {
     try {
-      let lat, lon, label;
-      if (city) {
-        const g = await fetchJson(
-          "https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=" + encodeURIComponent(city)
-        );
-        if (!g.results || !g.results.length) {
-          return { text: "Não encontrei a cidade " + city + ", " + who() + ".", source: "clima" };
-        }
-        lat = g.results[0].latitude;
-        lon = g.results[0].longitude;
-        label = g.results[0].name;
-      } else {
-        const p = await getPosition();
-        lat = p.lat;
-        lon = p.lon;
-        label = "sua localização";
-      }
-      const w = await fetchJson(
-        "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-          "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto"
-      );
-      const c = w.current;
-      const desc = WEATHER_CODES[c.weather_code] || "condições variáveis";
+      const c = await getWeatherData(city);
+      const desc = WEATHER_CODES[c.code] || "condições variáveis";
       return {
         text:
-          "Em " + label + ", agora faz " + Math.round(c.temperature_2m) + " graus, sensação de " +
-          Math.round(c.apparent_temperature) + ", " + desc + ", vento de " +
-          Math.round(c.wind_speed_10m) + " quilômetros por hora.",
+          "Em " + c.label + ", agora faz " + Math.round(c.temp) + " graus, sensação de " +
+          Math.round(c.feels) + ", " + desc + ", vento de " +
+          Math.round(c.wind) + " quilômetros por hora.",
         source: "clima"
       };
     } catch (e) {
+      if (e && e.code === "not-found") {
+        return { text: "Não encontrei a cidade " + city + ", " + who() + ".", source: "clima" };
+      }
       return {
         text: city
           ? "Não consegui consultar o clima agora, " + who() + "."
@@ -381,7 +628,7 @@
       return "Sou o J.A.R.V.I.S., seu assistente pessoal.";
     if (/(obrigado|valeu)/.test(t)) return "Sempre às ordens, " + who() + ".";
     if (/(o que (voce )?(faz|sabe fazer)|ajuda|comandos)/.test(t))
-      return "Sem IA configurada, sei dizer horas e datas, calcular, ver o clima, abrir sites, pesquisar no Google, criar timers e guardar anotações.";
+      return "Sem IA configurada, sei dizer horas e datas, calcular, ver o clima, abrir sites, pesquisar no Google, criar timers, guardar anotações, gerenciar tarefas e agendar compromissos.";
     return null;
   }
 
@@ -390,6 +637,10 @@
      ------------------------------------------------------------ */
   const AI = {
     async ask(userText) {
+      // Tarefas e compromissos vêm antes da memória: "anote tarefa..." não deve virar um fato.
+      const plan = planCommands(userText);
+      if (plan) return plan;
+
       const mem = memoryCommands(userText);
       if (mem) return mem;
 
@@ -407,6 +658,11 @@
 
     hasKey() {
       return !!Memory.getSetting("apiKey", "");
+    },
+
+    // Usado pelo painel de clima. city vazio = localização do aparelho.
+    getWeather(city) {
+      return getWeatherData(city || "");
     }
   };
 

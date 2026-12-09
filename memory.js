@@ -26,6 +26,15 @@
     }
   }
 
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Avisa a interface que tarefas/compromissos mudaram (usado para redesenhar os painéis).
+  function emitChange() {
+    try {
+      window.dispatchEvent(new Event("jarvis:data"));
+    } catch (e) {}
+  }
+
   const Memory = {
     /* ---------- Conversa ---------- */
     getAllMessages() {
@@ -81,6 +90,67 @@
       return read("setting.userName", C.defaultUserName);
     },
 
+    /* ---------- Tarefas (locais, neste aparelho) ---------- */
+    getTasks() {
+      return read("tasks", []);
+    },
+
+    addTask(text) {
+      const clean = String(text || "").trim();
+      if (!clean) return null;
+      const tasks = read("tasks", []);
+      const task = { id: uid(), text: clean, done: false, ts: Date.now() };
+      tasks.push(task);
+      write("tasks", tasks.slice(-200));
+      emitChange();
+      return task;
+    },
+
+    setTaskDone(id, done) {
+      const tasks = read("tasks", []);
+      const t = tasks.find(x => x.id === id);
+      if (!t) return false;
+      t.done = !!done;
+      write("tasks", tasks);
+      emitChange();
+      return true;
+    },
+
+    removeTask(id) {
+      write("tasks", read("tasks", []).filter(x => x.id !== id));
+      emitChange();
+    },
+
+    /* ---------- Compromissos (agenda própria do J.A.R.V.I.S.) ---------- */
+    getEvents() {
+      return read("events", []).slice().sort((a, b) => a.ts - b.ts);
+    },
+
+    addEvent(title, ts) {
+      const clean = String(title || "").trim();
+      if (!clean || !isFinite(ts)) return null;
+      const events = read("events", []);
+      const ev = { id: uid(), title: clean, ts: ts, notified: false };
+      events.push(ev);
+      write("events", events.slice(-200));
+      emitChange();
+      return ev;
+    },
+
+    removeEvent(id) {
+      write("events", read("events", []).filter(x => x.id !== id));
+      emitChange();
+    },
+
+    markEventNotified(id) {
+      const events = read("events", []);
+      const ev = events.find(x => x.id === id);
+      if (ev) {
+        ev.notified = true;
+        write("events", events);
+      }
+    },
+
     /* ---------- Reset total ---------- */
     clearAll() {
       // Mantém a chave de API para não obrigar o usuário a digitá-la de novo.
@@ -100,6 +170,17 @@
       if (facts.length) {
         lines.push("Fatos que o usuário pediu para você lembrar:");
         facts.forEach(f => lines.push("- " + f.text));
+      }
+      const pending = read("tasks", []).filter(t => !t.done).slice(0, 15);
+      if (pending.length) {
+        lines.push("Tarefas pendentes do usuário:");
+        pending.forEach(t => lines.push("- " + t.text));
+      }
+      const now = Date.now();
+      const upcoming = Memory.getEvents().filter(e => e.ts >= now).slice(0, 10);
+      if (upcoming.length) {
+        lines.push("Próximos compromissos do usuário (agenda do J.A.R.V.I.S.):");
+        upcoming.forEach(e => lines.push("- " + e.title + " em " + new Date(e.ts).toLocaleString("pt-BR")));
       }
       return lines.join("\n");
     }
