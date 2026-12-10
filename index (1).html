@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#02050d" />
+  <title>J.A.R.V.I.S.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-state="idle" data-view="core">
+<div id="app">
+
+  <header id="top">
+    <div class="hd-time"><div id="clock">--:--<small>:--</small></div><div id="date"></div></div>
+
+    <div class="hd-weather pn" id="weather-card">
+      <div id="weather-body"><div class="w-msg">Carregando…</div></div>
+      <button type="button" id="weather-edit" class="ghost" title="Escolher cidade">✎</button>
+      <form id="weather-form" autocomplete="off">
+        <input type="text" id="weather-city" placeholder="Cidade (vazio = minha localização)" />
+        <button type="submit" class="mini-btn">OK</button>
+      </form>
+    </div>
+
+    <div class="hd-brand"><h1>J.A.R.V.I.S.</h1><p id="greeting">Sempre ao seu lado</p></div>
+
+    <div class="hd-status pn">
+      <div><span id="net-dot" class="dot"></span><b id="net-text">ONLINE</b></div>
+      <div id="status-sub"></div>
+    </div>
+
+    <div class="hd-tools">
+      <button class="icon-btn" id="voice-toggle" title="Respostas faladas">🔊</button>
+      <button class="icon-btn" id="open-settings" title="Configurações">⚙</button>
+      <button class="icon-btn power" id="power-btn" title="Standby">⏻</button>
+    </div>
+  </header>
+
+  <nav id="mtabs">
+    <button type="button" data-view="core" class="active">Núcleo</button>
+    <button type="button" data-view="left">Sistema</button>
+    <button type="button" data-view="right">Agenda</button>
+  </nav>
+
+  <main id="grid">
+    <!-- ESQUERDA: dados reais do aparelho e do agente -->
+    <aside id="col-left" class="col">
+      <section class="pn"><h2>Aparelho</h2><div id="device" class="rows"></div></section>
+      <section class="pn"><h2>Atividade da IA</h2><div id="ai-panel"></div></section>
+      <section class="pn"><h2>Memória do agente</h2><div id="mem-panel" class="rows"></div></section>
+    </aside>
+
+    <!-- CENTRO: núcleo, voz e conversa -->
+    <section id="col-core">
+      <div id="stage">
+        <svg id="core" viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <radialGradient id="gGold" cx="50%" cy="45%" r="55%">
+              <stop offset="0" stop-color="#fff3c4" /><stop offset=".35" stop-color="#ffb21e" />
+              <stop offset="1" stop-color="#b34a00" stop-opacity=".9" />
+            </radialGradient>
+            <radialGradient id="gHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#ffb21e" stop-opacity=".55" /><stop offset="1" stop-color="#ffb21e" stop-opacity="0" />
+            </radialGradient>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <circle class="halo" cx="200" cy="200" r="190" fill="url(#gHalo)" />
+          <g class="ripples"><circle class="rp" cx="200" cy="200" r="70" /><circle class="rp r2" cx="200" cy="200" r="70" /><circle class="rp r3" cx="200" cy="200" r="70" /></g>
+          <g filter="url(#glow)">
+            <circle class="ring blue spin-a" cx="200" cy="200" r="192" />
+            <circle class="ring gold spin-b" cx="200" cy="200" r="170" />
+            <circle class="ring blue thin spin-a" cx="200" cy="200" r="148" />
+            <ellipse class="ring gold orbit o1" cx="200" cy="200" rx="190" ry="62" />
+            <ellipse class="ring gold orbit o2" cx="200" cy="200" rx="190" ry="62" />
+            <g id="spokes" class="spokes"></g>
+            <g id="particles"></g>
+            <g class="orb">
+              <circle cx="200" cy="200" r="74" fill="url(#gGold)" />
+              <circle class="ring blue" cx="200" cy="200" r="84" />
+              <polygon class="hex" points="200,150 243,175 243,225 200,250 157,225 157,175" />
+              <polygon class="hex inner" points="200,172 224,186 224,214 200,228 176,214 176,186" />
+              <circle cx="200" cy="200" r="9" fill="#fff" />
+            </g>
+          </g>
+        </svg>
+        <div id="status">Aguardando</div>
+        <div id="wave" aria-hidden="true"></div>
+      </div>
+
+      <main id="chat" aria-live="polite"></main>
+
+      <form id="input-bar" autocomplete="off">
+        <button type="button" id="mic-btn" title="Falar">🎤</button>
+        <input type="text" id="text-input" placeholder="Digite ou toque no microfone…" enterkeyhint="send" />
+        <button type="submit" id="send-btn" title="Enviar">➤</button>
+      </form>
+    </section>
+
+    <!-- DIREITA: apps, agenda, tarefas, localização -->
+    <aside id="col-right" class="col">
+      <section class="pn"><h2>Aplicativos</h2><div id="apps"></div></section>
+      <section class="pn">
+        <h2>Agenda <span id="agenda-count"></span></h2>
+        <ul class="list" id="events-list"></ul>
+        <form class="panel-form" id="event-form" autocomplete="off">
+          <input type="text" id="ev-title" placeholder="Compromisso…" />
+          <input type="datetime-local" id="ev-when" />
+          <button type="submit" class="mini-btn">Agendar</button>
+          <div class="form-error" id="ev-error"></div>
+        </form>
+        <div class="hint-line">Agenda própria, salva neste aparelho. Não sincroniza com o Google Agenda e só avisa com o app aberto.</div>
+      </section>
+      <section class="pn">
+        <h2>Tarefas <span id="tasks-count"></span></h2>
+        <div class="tasks-wrap">
+          <ul class="list" id="tasks-list"></ul>
+          <div class="ring-prog" id="task-ring"><b id="task-ratio">0/0</b><small>concluídas</small></div>
+        </div>
+        <form class="panel-form" id="task-form" autocomplete="off">
+          <input type="text" id="task-input" placeholder="Nova tarefa…" />
+          <button type="submit" class="mini-btn">Adicionar</button>
+        </form>
+      </section>
+      <section class="pn"><h2>Localização</h2><div id="place"></div></section>
+    </aside>
+  </main>
+
+  <nav id="dock">
+    <button type="button" data-act="home"><i>⌂</i>Início</button>
+    <button type="button" data-act="search"><i>⌕</i>Pesquisa</button>
+    <button type="button" data-act="notify"><i>🔔</i>Notificações<span id="notify-badge" hidden>0</span></button>
+    <button type="button" data-act="control"><i>☰</i>Controle</button>
+    <button type="button" data-act="settings"><i>⚙</i>Configurações</button>
+    <button type="button" data-act="power"><i>⏻</i>Desligar</button>
+  </nav>
+</div>
+
+<!-- Sheet genérico (pesquisa, notificações, controle) -->
+<div id="sheet" class="overlay" role="dialog" aria-modal="true">
+  <div class="panel"><h2 id="sheet-title"></h2><div id="sheet-body"></div>
+    <div class="actions"><button class="btn" id="sheet-close">Fechar</button></div></div>
+</div>
+
+<!-- Standby -->
+<div id="standby" class="overlay"><button type="button" id="wake">⏻<span>Standby. Toque para reativar.</span></button></div>
+
+<!-- Configurações (mesmos IDs do original) -->
+<div id="settings" class="overlay" role="dialog" aria-modal="true">
+  <div class="panel">
+    <h2>Configurações</h2>
+    <label for="cfg-name">Como devo chamá-lo?</label>
+    <input type="text" id="cfg-name" placeholder="senhor" />
+    <label for="cfg-key">Chave de API do Google Gemini (gratuita)</label>
+    <input type="password" id="cfg-key" placeholder="Cole sua chave aqui" autocomplete="off" />
+    <div class="hint">Gere em aistudio.google.com (aba “Get API key”). A chave fica salva somente neste aparelho e é enviada apenas ao Google quando você conversa com a IA.</div>
+    <label for="cfg-model">Modelo</label>
+    <input type="text" id="cfg-model" placeholder="gemini-3.8-flash" />
+    <div class="hint">Deixe em branco para usar o padrão (gemini-3.8-flash). O nível gratuito tem poucas requisições por dia; para não gerar cobrança, não ative faturamento no Google AI Studio. Se der erro de modelo não encontrado, use o nome atual listado lá.</div>
+    <div class="actions"><button class="btn primary" id="cfg-save">Salvar</button><button class="btn" id="cfg-close">Fechar</button></div>
+    <div class="actions"><button class="btn danger" id="cfg-clear-chat">Limpar conversa</button><button class="btn danger" id="cfg-clear-all">Apagar memória</button></div>
+  </div>
+</div>
+
+<!-- Ordem importa: config → memória → voz → IA → controlador -->
+<script src="config.js"></script>
+<script src="memory.js"></script>
+<script src="voice.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
