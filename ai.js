@@ -593,12 +593,7 @@
         };
       }
 
-      const answer =
-        data.choices &&
-        data.choices[0] &&
-        data.choices[0].message
-          ? data.choices[0].message.content
-          : "";
+      const answer = data.text || "";
 
       const answerText = Array.isArray(answer)
         ? answer.map(p => p.text || "").join("")
