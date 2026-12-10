@@ -1,12 +1,22 @@
+
 /* ============================================================
    J.A.R.V.I.S. — ai.js
-   Cérebro do assistente. Ordem de decisão:
-     1) Comandos de memória ("lembre que...", "o que você lembra")
-     2) Ferramentas locais reais (hora, data, calculadora, clima, sites, timer)
-     3) IA real (Google Gemini, chave gratuita do usuário)
-     4) Resposta offline simples, se não houver chave/conexão
-   Retorno de AI.ask(): { text, source, after? }
+   Cérebro central do assistente.
+
+   ORDEM DE DECISÃO:
+     1) Comandos de memória.
+     2) Ferramentas locais reais:
+        hora, data, calculadora, clima, sites e timer.
+     3) Inteligência Artificial via GROQ API.
+        Comunicação através do Cloudflare Worker.
+     4) Resposta offline simples, caso não exista conexão.
+
+   RETORNO:
+     AI.ask(): { text, source, after? }
+
+   PROVEDOR DE IA: GROQ
    ============================================================ */
+
 (function () {
   const C = window.JARVIS_CONFIG;
 
