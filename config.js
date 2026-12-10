@@ -9,10 +9,10 @@ window.JARVIS_CONFIG = {
 
   ai: {
     // Provedor de IA real e gratuito (precisa de chave gratuita do Google AI Studio)
-    provider: "gemini",
-    endpointBase: "https://generativelanguage.googleapis.com/v1beta/models/",
+    provider: "groq",
+    endpointBase: "https://aged-sea-b3f1.jarvisusopessoal.workers.dev/",
     // Se o Google trocar/descontinuar o modelo, altere aqui ou nas Configurações do app.
-    defaultModel: "gemini-3.8-flash",
+    defaultModel: "openai/gpt-oss-20b",
     // Gemini 3.x: parâmetros de amostragem (temperature etc.) foram descontinuados e não são mais enviados.
     // "thinkingLevel: low" reduz o raciocínio interno para respostas rápidas por voz.
     thinkingLevel: "low",
