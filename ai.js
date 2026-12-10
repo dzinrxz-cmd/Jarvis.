@@ -520,102 +520,126 @@
   }
 
   /* ------------------------------------------------------------
-     3) IA REAL — Google Gemini
+     
+  /* ------------------------------------------------------------
+     3) IA REAL — Groq via Cloudflare Worker
      ------------------------------------------------------------ */
-  function buildContents() {
-    const hist = Memory.getHistory(C.ai.historyMessages).map(m => ({
-      role: m.role === "user" ? "user" : "model",
-      parts: [{ text: m.text }]
-    }));
-    // A API exige começar com "user".
-    while (hist.length && hist[0].role !== "user") hist.shift();
-    // Gemini 3.x: o último turno deve ser do usuário (sem turno "model" pré-preenchido).
-    while (hist.length && hist[hist.length - 1].role !== "user") hist.pop();
-    return hist;
-  }
+  const GROQ_WORKER_URL = "https://aged-sea-b3f1.jarvisusopessoal.workers.dev/";
 
-  const LEGACY_MODELS = ["gemini-2.0-flash"]; // descontinuados: ignorados se estiverem salvos
+  function buildMessages(userText) {
+    const history = Memory.getHistory(C.ai.historyMessages)
+      .map(m => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: String(m.text || "")
+      }))
+      .filter(m => m.content.trim());
 
-  function currentModel() {
-    const saved = Memory.getSetting("model", "");
-    return saved && LEGACY_MODELS.indexOf(saved) === -1 ? saved : C.ai.defaultModel;
+    while (history.length && history[0].role !== "user") {
+      history.shift();
+    }
+
+    while (history.length && history[history.length - 1].role !== "user") {
+      history.pop();
+    }
+
+    if (!history.length) {
+      history.push({ role: "user", content: userText });
+    } else if (
+      history[history.length - 1].content.trim() !== String(userText).trim()
+    ) {
+      history.push({ role: "user", content: userText });
+    }
+
+    return [
+      {
+        role: "system",
+        content: C.systemPrompt + "\n\n" + Memory.buildContextText()
+      },
+      ...history
+    ];
   }
 
   async function askGemini(userText) {
-    const apiKey = Memory.getSetting("apiKey", "");
-    if (!apiKey) return { error: "no-key" };
+    const ctrl = new AbortController();
+    const to = setTimeout(
+      () => ctrl.abort(),
+      C.ai.timeoutMs || 30000
+    );
 
-    const model = currentModel();
-    const url = C.ai.endpointBase + encodeURIComponent(model) + ":generateContent";
-
-    let contents = buildContents();
-    if (!contents.length) contents = [{ role: "user", parts: [{ text: userText }] }];
-
-    function makeBody(withThinking) {
-      const generationConfig = { maxOutputTokens: C.ai.maxOutputTokens };
-      if (withThinking && C.ai.thinkingLevel) {
-        generationConfig.thinkingConfig = { thinkingLevel: C.ai.thinkingLevel };
-      }
-      return {
-        systemInstruction: {
-          parts: [{ text: C.systemPrompt + "\n\n" + Memory.buildContextText() }]
+    try {
+      const res = await fetch(GROQ_WORKER_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
         },
-        contents,
-        generationConfig
-      };
-    }
+        body: JSON.stringify({
+          messages: buildMessages(userText)
+        }),
+        signal: ctrl.signal
+      });
 
-    async function call(withThinking) {
-      const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), C.ai.timeoutMs);
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify(makeBody(withThinking)),
-          signal: ctrl.signal
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const msg = (data.error && data.error.message) || "HTTP " + res.status;
-          return { error: "api", status: res.status, message: msg };
-        }
-        const cand = data.candidates && data.candidates[0];
-        const text =
-          cand && cand.content && cand.content.parts
-            ? cand.content.parts.filter(p => !p.thought).map(p => p.text || "").join("").trim()
-            : "";
-        if (!text) return { error: "empty" };
-        return { text };
-      } catch (e) {
-        return { error: e.name === "AbortError" ? "timeout" : "network" };
-      } finally {
-        clearTimeout(to);
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const msg =
+          (data.error && (data.error.message || data.error)) ||
+          data.message ||
+          "HTTP " + res.status;
+
+        return {
+          error: "api",
+          status: res.status,
+          message: String(msg)
+        };
       }
-    }
 
-    let r = await call(true);
-    // Se o 400 vier por causa do campo de raciocínio, tenta de novo sem ele.
-    if (r.error === "api" && r.status === 400 && /think/i.test(r.message || "")) {
-      r = await call(false);
+      const answer =
+        data.choices &&
+        data.choices[0] &&
+        data.choices[0].message
+          ? data.choices[0].message.content
+          : "";
+
+      const answerText = Array.isArray(answer)
+        ? answer.map(p => p.text || "").join("")
+        : String(answer || "");
+
+      if (!answerText.trim()) return { error: "empty" };
+
+      return { text: answerText.trim() };
+
+    } catch (e) {
+      return {
+        error: e.name === "AbortError" ? "timeout" : "network"
+      };
+    } finally {
+      clearTimeout(to);
     }
-    return r;
   }
 
   function geminiErrorText(r) {
-    if (r.error === "no-key")
-      return "Ainda não tenho uma chave de IA configurada, " + who() + ". Abra as configurações e cole sua chave gratuita do Google AI Studio.";
-    if (r.error === "timeout") return "A IA demorou demais para responder. Tente novamente.";
-    if (r.error === "network") return "Estou sem conexão com a IA no momento. Verifique sua internet.";
-    if (r.error === "empty") return "A IA não retornou uma resposta. Tente reformular.";
+    if (r.error === "timeout")
+      return "A IA demorou demais para responder. Tente novamente.";
+
+    if (r.error === "network")
+      return "Não consegui conectar ao servidor de IA. Verifique sua internet.";
+
+    if (r.error === "empty")
+      return "A IA não retornou uma resposta. Tente reformular.";
+
     if (r.error === "api") {
-      if (r.status === 400 || r.status === 403) return "A chave de IA parece inválida ou sem permissão. Confira nas configurações.";
-      if (r.status === 404) return "O modelo de IA configurado não foi encontrado. Altere o nome do modelo nas configurações.";
-      if (r.status === 429) return "Atingi o limite gratuito de uso da IA, que no modelo atual é bem baixo por dia. Tente mais tarde ou use outro modelo nas configurações.";
+      if (r.status === 401 || r.status === 403)
+        return "O servidor de IA não conseguiu autenticar a solicitação.";
+
+      if (r.status === 429)
+        return "O limite de uso da IA foi atingido. Tente novamente mais tarde.";
+
       return "A IA retornou um erro: " + r.message;
     }
+
     return "Ocorreu um erro inesperado com a IA.";
   }
+
 
   /* ------------------------------------------------------------
      4) OFFLINE
