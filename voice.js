@@ -160,11 +160,11 @@
           }
         };
         currentAudio.onerror = () => {
-          if (token === speakToken) {
-            clearFishAudio();
-            fallbackSpeech(String(text), token, onEnd);
-          }
-        };
+  if (token === speakToken) {
+    clearFishAudio();
+    if (onEnd) onEnd();
+  }
+};
         await currentAudio.play();
       } catch (error) {
         if (token !== speakToken) return;
