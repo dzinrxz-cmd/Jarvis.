@@ -1,7 +1,6 @@
 /* ============================================================
    J.A.R.V.I.S. — voice.js
-   Reconhecimento de voz (Web Speech API) e fala (speechSynthesis), pt-BR.
-   Observação: o reconhecimento exige HTTPS ou localhost e o Chrome.
+   Fish Audio + voz nativa de fallback + reconhecimento pt-BR
    ============================================================ */
 (function () {
   const C = window.JARVIS_CONFIG;
@@ -12,6 +11,11 @@
   let listening = false;
   let ptVoice = null;
   let speakToken = 0;
+  let currentAudio = null;
+  let currentAudioUrl = null;
+
+  // Worker separado do Jarvis/Groq: responsável somente pela voz Fish Audio.
+  const FISH_VOICE_URL = "https://jarvis-voice-worker.jarvisusopessoal.workers.dev";
 
   function pickVoice() {
     if (!synth) return;
@@ -22,32 +26,34 @@
       voices.find(v => /^pt/i.test(v.lang)) ||
       null;
   }
+
   if (synth) {
     pickVoice();
-    synth.onvoiceschanged = pickVoice; // no Android as vozes carregam de forma assíncrona
+    synth.onvoiceschanged = pickVoice;
   }
 
-  // Divide o texto em pedaços curtos (por frase) para o Chrome Android não cortar a fala.
   function chunkText(text) {
-    const max = C.voice.chunkMaxChars;
-    const sentences = text.replace(/\s+/g, " ").match(/[^.!?;:]+[.!?;:]?/g) || [text];
+    const max = (C && C.voice && C.voice.chunkMaxChars) || 180;
+    const sentences = String(text).replace(/\s+/g, " ").match(/[^.!?;:]+[.!?;:]?/g) || [String(text)];
     const chunks = [];
     let current = "";
+
     sentences.forEach(s => {
       s = s.trim();
       if (!s) return;
+
       if ((current + " " + s).trim().length <= max) {
         current = (current + " " + s).trim();
       } else {
         if (current) chunks.push(current);
+
         if (s.length <= max) {
           current = s;
         } else {
-          // frase gigante: quebra por palavras
           let buf = "";
           s.split(" ").forEach(w => {
             if ((buf + " " + w).trim().length > max) {
-              chunks.push(buf.trim());
+              if (buf.trim()) chunks.push(buf.trim());
               buf = w;
             } else {
               buf += " " + w;
@@ -57,59 +63,124 @@
         }
       }
     });
+
     if (current) chunks.push(current);
     return chunks;
   }
 
+  function fallbackSpeech(text, token, onEnd) {
+    if (token !== speakToken) return;
+
+    if (!synth) {
+      if (onEnd) onEnd();
+      return;
+    }
+
+    pickVoice();
+    const chunks = chunkText(text);
+    let index = 0;
+
+    function next() {
+      if (token !== speakToken) return;
+
+      if (index >= chunks.length) {
+        if (onEnd) onEnd();
+        return;
+      }
+
+      const u = new SpeechSynthesisUtterance(chunks[index++]);
+      u.lang = (C && C.language) || "pt-BR";
+      if (ptVoice) u.voice = ptVoice;
+      u.rate = (C && C.voice && C.voice.rate) || 1;
+      u.pitch = (C && C.voice && C.voice.pitch) || 1;
+      u.onend = next;
+      u.onerror = () => {
+        if (token === speakToken) next();
+      };
+
+      synth.speak(u);
+    }
+
+    next();
+  }
+
+  function clearFishAudio() {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.src = "";
+      currentAudio = null;
+    }
+    if (currentAudioUrl) {
+      URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = null;
+    }
+  }
+
   const Voice = {
     recognitionSupported: !!SR,
-    speechSupported: !!synth,
+    speechSupported: !!synth || !!window.Audio,
 
     isListening() {
       return listening;
     },
 
     isSpeaking() {
-      return !!synth && (synth.speaking || synth.pending);
+      return !!(currentAudio && !currentAudio.paused && !currentAudio.ended) ||
+        !!(synth && (synth.speaking || synth.pending));
     },
 
-    /* ---------- Fala ---------- */
-    speak(text, onEnd) {
-      if (!synth || !text) {
+    /* ---------- Fala: Fish Audio com alternativa nativa ---------- */
+    async speak(text, onEnd) {
+      if (!text) {
         if (onEnd) onEnd();
         return;
       }
+
       Voice.stopSpeaking();
       const token = ++speakToken;
-      const chunks = chunkText(text);
-      let index = 0;
 
-      function next() {
-        if (token !== speakToken) return; // foi interrompido
-        if (index >= chunks.length) {
-          if (onEnd) onEnd();
-          return;
-        }
-        const u = new SpeechSynthesisUtterance(chunks[index++]);
-        u.lang = C.language;
-        if (ptVoice) u.voice = ptVoice;
-        u.rate = C.voice.rate;
-        u.pitch = C.voice.pitch;
-        u.onend = next;
-        u.onerror = () => {
-          if (token === speakToken) next();
+      try {
+        const response = await fetch(FISH_VOICE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: String(text) })
+        });
+
+        if (!response.ok) throw new Error("Fish Worker HTTP " + response.status);
+        const blob = await response.blob();
+        if (!blob || !blob.size) throw new Error("Áudio vazio");
+        if (token !== speakToken) return;
+
+        currentAudioUrl = URL.createObjectURL(blob);
+        currentAudio = new Audio(currentAudioUrl);
+        currentAudio.onended = () => {
+          if (token === speakToken) {
+            clearFishAudio();
+            if (onEnd) onEnd();
+          }
         };
-        synth.speak(u);
+        currentAudio.onerror = () => {
+          if (token === speakToken) {
+            clearFishAudio();
+            fallbackSpeech(String(text), token, onEnd);
+          }
+        };
+        await currentAudio.play();
+      } catch (error) {
+        if (token !== speakToken) return;
+        clearFishAudio();
+        // Se o Fish estiver indisponível, mantém a fala nativa do Android/Chrome.
+        fallbackSpeech(String(text), token, onEnd);
       }
-      next();
     },
 
     stopSpeaking() {
-      speakToken++; // invalida a fila atual
+      speakToken++;
+      clearFishAudio();
       if (synth) synth.cancel();
     },
 
-    /* ---------- Reconhecimento ---------- */
+  /* ---------- Reconhecimento ---------- */
     // handlers: { onInterim(text), onFinal(text), onEnd(), onError(message) }
     listen(handlers) {
       if (!SR) {
@@ -118,7 +189,7 @@
         return;
       }
       if (listening) return;
-      Voice.stopSpeaking(); // evita que o microfone capte a própria voz
+      Voice.stopSpeaking();
 
       recognition = new SR();
       recognition.lang = C.language;
