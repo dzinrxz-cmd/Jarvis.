@@ -309,13 +309,15 @@
         if (typeof reply.after === "function") {
           try { reply.after(); } catch (e) { console.warn(e); }
         }
-                busy = false;
+                        busy = false;
 
         say(reply.text, () => {
           const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
-          if (link) 
-  window.open(link[0], "_blank");
+          if (link) {
+            window.open(link[0], "_blank");
           }
+        });
+      }
       /* ---------- Microfone ---------- */
       function toggleMic() {
         if (Voice.isListening()) {
