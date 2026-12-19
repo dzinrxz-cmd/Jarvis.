@@ -626,7 +626,90 @@ function contactCommands(raw) {
 
     return null;
   }
+/* ------------------------------------------------------------
+   SPOTIFY — COMANDOS DE VOZ
+   ------------------------------------------------------------ */
 
+async function spotifyCommands(raw) {
+  const t = norm(raw);
+
+  if (!window.Spotify) {
+    return {
+      text: "A integração com Spotify não foi carregada.",
+      source: "spotify"
+    };
+  }
+
+  try {
+    if (/conectar.*spotify|conecte.*spotify/.test(t)) {
+      await Spotify.connect();
+      return null;
+    }
+
+    if (/desconectar.*spotify/.test(t)) {
+      Spotify.disconnect();
+      return {
+        text: "Spotify desconectado.",
+        source: "spotify"
+      };
+    }
+
+    if (/pausar.*musica|pausar.*spotify|pare a musica/.test(t)) {
+      await Spotify.pause();
+      return {
+        text: "Música pausada.",
+        source: "spotify"
+      };
+    }
+
+    if (/proxima musica|pular musica|proxima faixa/.test(t)) {
+      await Spotify.next();
+      return {
+        text: "Passando para a próxima música.",
+        source: "spotify"
+      };
+    }
+
+    if (/musica anterior|voltar musica/.test(t)) {
+      await Spotify.previous();
+      return {
+        text: "Voltando à música anterior.",
+        source: "spotify"
+      };
+    }
+
+    if (/aumentar volume/.test(t)) {
+      await Spotify.setVolume(80);
+      return {
+        text: "Volume aumentado.",
+        source: "spotify"
+      };
+    }
+
+    if (/diminuir volume/.test(t)) {
+      await Spotify.setVolume(30);
+      return {
+        text: "Volume diminuído.",
+        source: "spotify"
+      };
+    }
+
+    if (/retomar musica|continuar musica|tocar musica/.test(t)) {
+      await Spotify.play();
+      return {
+        text: "Retomando a reprodução.",
+        source: "spotify"
+      };
+    }
+
+  } catch (error) {
+    return {
+      text: error.message || "Não consegui executar o comando no Spotify.",
+      source: "spotify"
+    };
+  }
+
+  
   /* ------------------------------------------------------------
      
   /* ------------------------------------------------------------
