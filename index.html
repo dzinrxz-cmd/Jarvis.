@@ -313,9 +313,9 @@
 
         say(reply.text, () => {
           const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
-          if (link) window.location.href = link[0];
-        });
-      }
+          if (link) {
+  window.open(link[0], "_blank");
+          }
       /* ---------- Microfone ---------- */
       function toggleMic() {
         if (Voice.isListening()) {
