@@ -309,12 +309,13 @@
         if (typeof reply.after === "function") {
           try { reply.after(); } catch (e) { console.warn(e); }
         }
-        busy = false;
-      say(reply.text, () => {
-  const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
-  if (link) window.location.href = link[0];
-});
+                busy = false;
 
+        say(reply.text, () => {
+          const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
+          if (link) window.location.href = link[0];
+        });
+      }
       /* ---------- Microfone ---------- */
       function toggleMic() {
         if (Voice.isListening()) {
