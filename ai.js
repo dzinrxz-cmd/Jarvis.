@@ -287,6 +287,7 @@
      CONTATOS DO WHATSAPP
      ------------------------------------------------------------ */
   
+
 function contactCommands(raw) {
     const t = norm(raw);
     let m;
@@ -325,7 +326,34 @@ function contactCommands(raw) {
       };
     }
 
-    // Preparar mensagem para WhatsApp
+    // Receber mensagem ditada
+    const pending = Memory.getSetting("whatsappPending", null);
+
+    if (pending && pending.contact) {
+      const message = raw.trim();
+
+      if (/^(cancelar|desistir)$/i.test(message)) {
+        Memory.setSetting("whatsappPending", null);
+        return {
+          text: "Preparação da mensagem cancelada.",
+          source: "whatsapp"
+        };
+      }
+
+      const url = "https://wa.me/" +
+        pending.contact.phone +
+        "?text=" + encodeURIComponent(message);
+
+      Memory.setSetting("whatsappPending", null);
+
+      return {
+        text: "Mensagem preparada para " + pending.contact.name +
+          ". Abra o WhatsApp para revisar e enviar: " + url,
+        source: "whatsapp"
+      };
+    }
+
+    // Escolher contato
     m = raw.match(/(?:enviar mensagem para|mandar mensagem para|mensagem para) (.+)/i);
 
     if (m) {
@@ -338,6 +366,10 @@ function contactCommands(raw) {
           source: "whatsapp"
         };
       }
+
+      Memory.setSetting("whatsappPending", {
+        contact: contact
+      });
 
       return {
         text: "Encontrei " + contact.name +
