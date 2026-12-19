@@ -313,7 +313,7 @@
 
         say(reply.text, () => {
           const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
-          if (link) {
+          if (link) 
   window.open(link[0], "_blank");
           }
       /* ---------- Microfone ---------- */
