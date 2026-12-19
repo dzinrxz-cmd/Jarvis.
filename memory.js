@@ -151,6 +151,52 @@
       }
     },
 
+    /* ---------- Contatos do WhatsApp ---------- */
+    getContacts() {
+      return read("contacts", []);
+    },
+
+    addContact(name, phone) {
+      const cleanName = String(name || "").trim();
+      const cleanPhone = String(phone || "").replace(/\D/g, "");
+
+      if (!cleanName || cleanPhone.length < 10 || cleanPhone.length > 15) {
+        return false;
+      }
+
+      const contacts = read("contacts", []);
+      const existing = contacts.find(
+        c => c.name.toLowerCase() === cleanName.toLowerCase()
+      );
+
+      if (existing) return false;
+
+      contacts.push({
+        id: uid(),
+        name: cleanName,
+        phone: cleanPhone
+      });
+
+      return write("contacts", contacts);
+    },
+
+    findContact(name) {
+      const q = String(name || "").trim().toLowerCase();
+      return read("contacts", []).find(
+        c => c.name.toLowerCase() === q
+      ) || null;
+    },
+
+    removeContact(name) {
+      const q = String(name || "").trim().toLowerCase();
+      const contacts = read("contacts", []);
+      const updated = contacts.filter(
+        c => c.name.toLowerCase() !== q
+      );
+
+      return write("contacts", updated);
+    },
+
     /* ---------- Reset total ---------- */
     clearAll() {
       // Mantém a chave de API para não obrigar o usuário a digitá-la de novo.
