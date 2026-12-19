@@ -286,7 +286,8 @@
   /* ------------------------------------------------------------
      CONTATOS DO WHATSAPP
      ------------------------------------------------------------ */
-  function contactCommands(raw) {
+  
+function contactCommands(raw) {
     const t = norm(raw);
     let m;
 
@@ -324,8 +325,29 @@
       };
     }
 
+    // Preparar mensagem para WhatsApp
+    m = raw.match(/(?:enviar mensagem para|mandar mensagem para|mensagem para) (.+)/i);
+
+    if (m) {
+      const name = m[1].trim();
+      const contact = Memory.findContact(name);
+
+      if (!contact) {
+        return {
+          text: "Não encontrei " + name + " na sua agenda.",
+          source: "whatsapp"
+        };
+      }
+
+      return {
+        text: "Encontrei " + contact.name +
+          ". Qual mensagem deseja preparar?",
+        source: "whatsapp"
+      };
+    }
+
     return null;
-  }
+}
 
   /* ------------------------------------------------------------
      2) FERRAMENTAS LOCAIS
