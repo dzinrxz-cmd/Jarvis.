@@ -713,7 +713,7 @@
        const contact = contactCommands(userText);
       if (contact) return contact;
        
-      //Tarefas e compromissos vêm antes da memória: "anote tarefa..." não deve virar um fato.
+      // Tarefas e compromissos vêm antes da memória: "anote tarefa..." não deve virar um fato.
       const plan = planCommands(userText);
       if (plan) return plan;
 
