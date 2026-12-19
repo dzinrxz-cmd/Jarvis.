@@ -310,7 +310,6 @@
           try { reply.after(); } catch (e) { console.warn(e); }
         }
         busy = false;
-        
       }say(reply.text, () => {
   const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
   if (link) window.location.href = link[0];
