@@ -314,7 +314,14 @@
         say(reply.text, () => {
           const link = reply.text.match(/https:\/\/wa\.me\/[^\s]+/);
           if (link) {
-            window.location.href = link[0];
+  const wa = new URL(link[0]);
+  const phone = wa.pathname.replace(/\D/g, "");
+  const message = wa.searchParams.get("text") || "";
+
+  window.location.href =
+    "intent://send?phone=" + phone +
+    "&text=" + encodeURIComponent(message) +
+    "#Intent;scheme=whatsapp;package=com.whatsapp;end";
           }
         });
       }
