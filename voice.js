@@ -167,10 +167,10 @@
 };
         await currentAudio.play();
       } catch (error) {
-        if (token !== speakToken) return;
-        clearFishAudio();
-        // Se o Fish estiver indisponível, mantém a fala nativa do Android/Chrome.
-        fallbackSpeech(String(text), token, onEnd);
+  if (token !== speakToken) return;
+  clearFishAudio();
+  console.error("Erro no Fish Audio:", error);
+  if (onEnd) onEnd();
       }
     },
 
