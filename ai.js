@@ -775,9 +775,12 @@ function contactCommands(raw) {
       if (mem) return mem;
 
       const tool = await localTools(userText);
-      if (tool) return tool;
+if (tool) return tool;
 
-      const r = await askGemini(userText);
+const spotify = await spotifyCommands(userText);
+if (spotify) return spotify;
+
+const r = await askGemini(userText);
       if (r.text) return { text: r.text, source: "ia" };
 
       const off = offlineReply(userText);
