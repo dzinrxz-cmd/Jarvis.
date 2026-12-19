@@ -284,6 +284,50 @@
   }
 
   /* ------------------------------------------------------------
+     CONTATOS DO WHATSAPP
+     ------------------------------------------------------------ */
+  function contactCommands(raw) {
+    const t = norm(raw);
+    let m;
+
+    // Cadastrar contato
+    m = raw.match(/cadastrar contato (.+?) (?:numero|número) ([+\d\s()-]+)/i);
+
+    if (m) {
+      const name = m[1].trim();
+      const phone = m[2].replace(/\D/g, "");
+
+      if (Memory.addContact(name, phone)) {
+        return {
+          text: "Contato " + name + " cadastrado com sucesso.",
+          source: "whatsapp"
+        };
+      }
+
+      return {
+        text: "Não consegui cadastrar. Verifique o nome e o número.",
+        source: "whatsapp"
+      };
+    }
+
+    // Consultar contato
+    m = raw.match(/(?:qual (?:é|e) o numero de|buscar contato|procurar contato) (.+)/i);
+
+    if (m) {
+      const contact = Memory.findContact(m[1].trim());
+
+      return {
+        text: contact
+          ? "Encontrei " + contact.name + "."
+          : "Não encontrei esse contato na sua agenda.",
+        source: "whatsapp"
+      };
+    }
+
+    return null;
+  }
+
+  /* ------------------------------------------------------------
      2) FERRAMENTAS LOCAIS
      ------------------------------------------------------------ */
   const WEATHER_CODES = {
@@ -665,8 +709,11 @@
      API PÚBLICA
      ------------------------------------------------------------ */
   const AI = {
-    async ask(userText) {
-      // Tarefas e compromissos vêm antes da memória: "anote tarefa..." não deve virar um fato.
+    async ask(userText) {   
+       const contact = contactCommands(userText);
+      if (contact) return contact;
+       
+      //Tarefas e compromissos vêm antes da memória: "anote tarefa..." não deve virar um fato.
       const plan = planCommands(userText);
       if (plan) return plan;
 
