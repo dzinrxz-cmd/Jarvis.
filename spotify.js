@@ -225,6 +225,7 @@ try {
 } catch (error) {
   throw new Error("Resposta Spotify: " + text.slice(0, 300));
 }
+  }
 
   async function play(uri) {
     const body = {};
