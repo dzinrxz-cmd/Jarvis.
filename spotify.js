@@ -216,16 +216,12 @@ console.log("SPOTIFY RESPONSE:", text);
 
   if (!text) return null;
 
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new Error(
-  "Spotify HTTP " + response.status +
-  " | Tipo: " + response.headers.get("content-type") +
-  " | Resposta: " + text.slice(0, 300)
-);
-  }
+try {
+  return JSON.parse(text);
+} catch (error) {
+  return text;
 }
+ }
   async function play(uri) {
     const body = {};
 
