@@ -204,7 +204,10 @@ async function request(endpoint, options = {}, retry = true) {
   if (response.status === 204) return null;
 
   const text = await response.text();
-
+   
+console.log("SPOTIFY STATUS:", response.status);
+console.log("SPOTIFY CONTENT-TYPE:", response.headers.get("content-type"));
+console.log("SPOTIFY RESPONSE:", text);
   if (!response.ok) {
     throw new Error(
       "Spotify HTTP " + response.status + ": " + text.slice(0, 300)
