@@ -216,7 +216,15 @@
       throw new Error("Erro ao executar comando no Spotify: " + response.status);
     }
 
-    return response.json();
+    const text = await response.text();
+
+if (!text) return null;
+
+try {
+  return JSON.parse(text);
+} catch (error) {
+  throw new Error("Resposta inválida recebida do Spotify.");
+    }
   }
 
   async function play(uri) {
