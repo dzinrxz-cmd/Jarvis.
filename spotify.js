@@ -223,9 +223,8 @@ if (!text) return null;
 try {
   return JSON.parse(text);
 } catch (error) {
-  throw new Error("Resposta inválida recebida do Spotify.");
-    }
-  }
+  throw new Error("Resposta Spotify: " + text.slice(0, 300));
+}
 
   async function play(uri) {
     const body = {};
