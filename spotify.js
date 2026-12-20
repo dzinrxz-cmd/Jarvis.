@@ -183,50 +183,44 @@
     return tokenData.access_token;
   }
 
-  async function request(endpoint, options = {}, retry = true) {
-    const token = await getAccessToken();
+  
+async function request(endpoint, options = {}, retry = true) {
+  const token = await getAccessToken();
 
-    const response = await fetch(API_URL + endpoint, {
-      ...options,
-      headers: {
-        Authorization: "Bearer " + token,
-        "Content-Type": "application/json",
-        ...(options.headers || {})
-      }
-    });
-
-    if (response.status === 401 && retry) {
-      await refreshToken();
-      return request(endpoint, options, false);
+  const response = await fetch(API_URL + endpoint, {
+    ...options,
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
     }
+  });
 
-    if (response.status === 204) return null;
-
-    if (!response.ok) {
-      if (response.status === 403) {
-        throw new Error(
-          "Spotify não autorizou o comando. Verifique o Premium, o dispositivo ativo e as permissões do aplicativo."
-        );
-      }
-
-      if (response.status === 404) {
-        throw new Error("Nenhum dispositivo Spotify disponível.");
-      }
-
-      throw new Error("Erro ao executar comando no Spotify: " + response.status);
-    }
-
-    const text = await response.text();
-
-if (!text) return null;
-
-try {
-  return JSON.parse(text);
-} catch (error) {
-  throw new Error("Resposta Spotify: " + text.slice(0, 300));
-}
+  if (response.status === 401 && retry) {
+    await refreshToken();
+    return request(endpoint, options, false);
   }
 
+  if (response.status === 204) return null;
+
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      "Spotify HTTP " + response.status + ": " + text.slice(0, 300)
+    );
+  }
+
+  if (!text) return null;
+
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(
+      "Resposta Spotify inválida: " + text.slice(0, 300)
+    );
+  }
+}
   async function play(uri) {
     const body = {};
 
