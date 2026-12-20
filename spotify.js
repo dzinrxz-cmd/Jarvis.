@@ -217,8 +217,10 @@ async function request(endpoint, options = {}, retry = true) {
     return JSON.parse(text);
   } catch (error) {
     throw new Error(
-      "Resposta Spotify inválida: " + text.slice(0, 300)
-    );
+  "Spotify HTTP " + response.status +
+  " | Tipo: " + response.headers.get("content-type") +
+  " | Resposta: " + text.slice(0, 300)
+);
   }
 }
   async function play(uri) {
